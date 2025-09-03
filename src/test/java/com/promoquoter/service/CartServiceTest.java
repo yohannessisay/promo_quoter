@@ -1,11 +1,18 @@
 package com.promoquoter.service;
 
+import com.promoquoter.dto.CartConfirmResponse;
 import com.promoquoter.dto.CartRequest;
 import com.promoquoter.dto.CartResponse;
+import com.promoquoter.entity.IdempotencyKey;
+import com.promoquoter.entity.Order;
+import com.promoquoter.entity.OrderItem;
 import com.promoquoter.entity.Product;
 import com.promoquoter.entity.ProductCategory;
+import com.promoquoter.exception.InsufficientStockException;
 import com.promoquoter.exception.ProductNotFoundException;
 import com.promoquoter.promotion.CartCalculation;
+import com.promoquoter.repository.IdempotencyKeyRepository;
+import com.promoquoter.repository.OrderRepository;
 import com.promoquoter.repository.ProductRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,9 +22,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,6 +42,15 @@ class CartServiceTest {
 
     @Mock
     private PromotionEngine promotionEngine;
+
+    @Mock
+    private InventoryService inventoryService;
+
+    @Mock
+    private OrderRepository orderRepository;
+
+    @Mock
+    private IdempotencyKeyRepository idempotencyKeyRepository;
 
     @InjectMocks
     private CartService cartService;
@@ -317,5 +335,269 @@ class CartServiceTest {
         assertEquals(new BigDecimal("10000.00"), lineItem.getLineTotal());
         assertEquals(new BigDecimal("10000.00"), response.getSubtotal());
         assertEquals(new BigDecimal("10000.00"), response.getFinalTotal());
+    }
+
+    // ===== CONFIRM CART TESTS =====
+
+    @Test
+    void confirmCart_WithValidRequest_ShouldCreateOrderAndReserveStock() {
+        // Arrange
+        CartRequest.CartItem cartItem = new CartRequest.CartItem(productId1, 2);
+        CartRequest request = new CartRequest(Collections.singletonList(cartItem));
+        String idempotencyKey = "test-key-123";
+        
+        when(productRepository.findById(productId1)).thenReturn(Optional.of(testProduct1));
+        when(idempotencyKeyRepository.findValidByKeyValue(eq(idempotencyKey), any(LocalDateTime.class)))
+            .thenReturn(Optional.empty());
+        when(promotionEngine.applyPromotions(any(CartCalculation.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        
+        UUID orderId = UUID.randomUUID();
+        Order savedOrder = new Order(new BigDecimal("20.00"), Collections.emptyList());
+        savedOrder.setId(orderId);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+
+        // Act
+        CartConfirmResponse response = cartService.confirmCart(request, idempotencyKey);
+
+        // Assert
+        assertNotNull(response);
+        assertEquals(orderId, response.getOrderId());
+        assertEquals(new BigDecimal("20.00"), response.getFinalPrice());
+        assertEquals(1, response.getReservedItems().size());
+        
+        CartConfirmResponse.ReservedItem reservedItem = response.getReservedItems().get(0);
+        assertEquals(productId1, reservedItem.getProductId());
+        assertEquals(2, reservedItem.getReservedQuantity());
+        
+        verify(inventoryService).reserveStock(Map.of(productId1, 2));
+        verify(orderRepository).save(any(Order.class));
+        verify(idempotencyKeyRepository).save(any(IdempotencyKey.class));
+    }
+
+    @Test
+    void confirmCart_WithExistingIdempotencyKey_ShouldReturnExistingOrder() {
+        // Arrange
+        CartRequest.CartItem cartItem = new CartRequest.CartItem(productId1, 2);
+        CartRequest request = new CartRequest(Collections.singletonList(cartItem));
+        String idempotencyKey = "existing-key-123";
+        
+        UUID existingOrderId = UUID.randomUUID();
+        IdempotencyKey existingKey = new IdempotencyKey(idempotencyKey, existingOrderId);
+        when(idempotencyKeyRepository.findValidByKeyValue(eq(idempotencyKey), any(LocalDateTime.class)))
+            .thenReturn(Optional.of(existingKey));
+        
+        Order existingOrder = new Order(new BigDecimal("20.00"), Arrays.asList(
+            new OrderItem(productId1, "Test Product 1", 2, new BigDecimal("10.00"), new BigDecimal("20.00"))
+        ));
+        existingOrder.setId(existingOrderId);
+        when(orderRepository.findById(existingOrderId)).thenReturn(Optional.of(existingOrder));
+
+        // Act
+        CartConfirmResponse response = cartService.confirmCart(request, idempotencyKey);
+
+        // Assert
+        assertNotNull(response);
+        assertEquals(existingOrderId, response.getOrderId());
+        assertEquals(new BigDecimal("20.00"), response.getFinalPrice());
+        assertEquals(1, response.getReservedItems().size());
+        
+        // Verify no new order creation or stock reservation
+        verifyNoInteractions(inventoryService);
+        verify(orderRepository, never()).save(any(Order.class));
+        verify(idempotencyKeyRepository, never()).save(any(IdempotencyKey.class));
+    }
+
+    @Test
+    void confirmCart_WithInsufficientStock_ShouldThrowException() {
+        // Arrange
+        CartRequest.CartItem cartItem = new CartRequest.CartItem(productId1, 200); // More than available stock
+        CartRequest request = new CartRequest(Collections.singletonList(cartItem));
+        
+        when(productRepository.findById(productId1)).thenReturn(Optional.of(testProduct1));
+        when(promotionEngine.applyPromotions(any(CartCalculation.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        
+        doThrow(new InsufficientStockException(productId1, 200, 100))
+            .when(inventoryService).reserveStock(any(Map.class));
+
+        // Act & Assert
+        InsufficientStockException exception = assertThrows(
+            InsufficientStockException.class,
+            () -> cartService.confirmCart(request, null)
+        );
+        
+        assertEquals(productId1, exception.getProductId());
+        assertEquals(200, exception.getRequestedQuantity());
+        assertEquals(100, exception.getAvailableStock());
+        
+        verify(inventoryService).reserveStock(Map.of(productId1, 200));
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    void confirmCart_WithOrderCreationFailure_ShouldReleaseStock() {
+        // Arrange
+        CartRequest.CartItem cartItem = new CartRequest.CartItem(productId1, 2);
+        CartRequest request = new CartRequest(Collections.singletonList(cartItem));
+        
+        when(productRepository.findById(productId1)).thenReturn(Optional.of(testProduct1));
+        when(promotionEngine.applyPromotions(any(CartCalculation.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        
+        when(orderRepository.save(any(Order.class)))
+            .thenThrow(new RuntimeException("Database error"));
+
+        // Act & Assert
+        RuntimeException exception = assertThrows(
+            RuntimeException.class,
+            () -> cartService.confirmCart(request, null)
+        );
+        
+        assertEquals("Database error", exception.getMessage());
+        
+        verify(inventoryService).reserveStock(Map.of(productId1, 2));
+        verify(inventoryService).releaseStock(Map.of(productId1, 2));
+        verify(orderRepository).save(any(Order.class));
+    }
+
+    @Test
+    void confirmCart_WithMultipleItems_ShouldReserveAllStock() {
+        // Arrange
+        List<CartRequest.CartItem> cartItems = Arrays.asList(
+            new CartRequest.CartItem(productId1, 3),
+            new CartRequest.CartItem(productId2, 5)
+        );
+        CartRequest request = new CartRequest(cartItems);
+        
+        when(productRepository.findById(productId1)).thenReturn(Optional.of(testProduct1));
+        when(productRepository.findById(productId2)).thenReturn(Optional.of(testProduct2));
+        when(promotionEngine.applyPromotions(any(CartCalculation.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        
+        UUID orderId = UUID.randomUUID();
+        Order savedOrder = new Order(new BigDecimal("157.50"), Collections.emptyList());
+        savedOrder.setId(orderId);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+
+        // Act
+        CartConfirmResponse response = cartService.confirmCart(request, null);
+
+        // Assert
+        assertNotNull(response);
+        assertEquals(orderId, response.getOrderId());
+        assertEquals(new BigDecimal("157.50"), response.getFinalPrice());
+        assertEquals(2, response.getReservedItems().size());
+        
+        Map<UUID, Integer> expectedReservations = Map.of(productId1, 3, productId2, 5);
+        verify(inventoryService).reserveStock(expectedReservations);
+        verify(orderRepository).save(any(Order.class));
+    }
+
+    @Test
+    void confirmCart_WithNullRequest_ShouldThrowIllegalArgumentException() {
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> cartService.confirmCart(null, null)
+        );
+        
+        assertEquals("Cart request cannot be null", exception.getMessage());
+        verifyNoInteractions(inventoryService, orderRepository, idempotencyKeyRepository);
+    }
+
+    @Test
+    void confirmCart_WithEmptyItems_ShouldThrowIllegalArgumentException() {
+        // Arrange
+        CartRequest request = new CartRequest(Collections.emptyList());
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> cartService.confirmCart(request, null)
+        );
+        
+        assertEquals("Cart items cannot be null or empty", exception.getMessage());
+        verifyNoInteractions(inventoryService, orderRepository, idempotencyKeyRepository);
+    }
+
+    @Test
+    void confirmCart_WithNonExistentProduct_ShouldThrowProductNotFoundException() {
+        // Arrange
+        UUID nonExistentProductId = UUID.randomUUID();
+        CartRequest.CartItem cartItem = new CartRequest.CartItem(nonExistentProductId, 1);
+        CartRequest request = new CartRequest(Collections.singletonList(cartItem));
+        
+        when(productRepository.findById(nonExistentProductId)).thenReturn(Optional.empty());
+
+        // Act & Assert
+        ProductNotFoundException exception = assertThrows(
+            ProductNotFoundException.class,
+            () -> cartService.confirmCart(request, null)
+        );
+        
+        assertEquals(nonExistentProductId, exception.getProductId());
+        verifyNoInteractions(inventoryService, orderRepository, idempotencyKeyRepository);
+    }
+
+    @Test
+    void confirmCart_WithPromotionsApplied_ShouldUseDiscountedPrice() {
+        // Arrange
+        CartRequest.CartItem cartItem = new CartRequest.CartItem(productId1, 2);
+        CartRequest request = new CartRequest(Collections.singletonList(cartItem));
+        
+        when(productRepository.findById(productId1)).thenReturn(Optional.of(testProduct1));
+        
+        // Mock promotion engine to apply discount
+        when(promotionEngine.applyPromotions(any(CartCalculation.class)))
+            .thenAnswer(invocation -> {
+                CartCalculation calculation = invocation.getArgument(0);
+                calculation.getItems().get(0).applyDiscount(new BigDecimal("5.00"));
+                return calculation;
+            });
+        
+        UUID orderId = UUID.randomUUID();
+        Order savedOrder = new Order(new BigDecimal("15.00"), Collections.emptyList());
+        savedOrder.setId(orderId);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+
+        // Act
+        CartConfirmResponse response = cartService.confirmCart(request, null);
+
+        // Assert
+        assertNotNull(response);
+        assertEquals(new BigDecimal("15.00"), response.getFinalPrice()); // Discounted price
+        
+        verify(inventoryService).reserveStock(Map.of(productId1, 2));
+        verify(orderRepository).save(any(Order.class));
+    }
+
+    @Test
+    void confirmCart_WithEmptyIdempotencyKey_ShouldProcessNormally() {
+        // Arrange
+        CartRequest.CartItem cartItem = new CartRequest.CartItem(productId1, 1);
+        CartRequest request = new CartRequest(Collections.singletonList(cartItem));
+        String emptyKey = "   "; // Whitespace only
+        
+        when(productRepository.findById(productId1)).thenReturn(Optional.of(testProduct1));
+        when(promotionEngine.applyPromotions(any(CartCalculation.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        
+        UUID orderId = UUID.randomUUID();
+        Order savedOrder = new Order(new BigDecimal("10.00"), Collections.emptyList());
+        savedOrder.setId(orderId);
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+
+        // Act
+        CartConfirmResponse response = cartService.confirmCart(request, emptyKey);
+
+        // Assert
+        assertNotNull(response);
+        assertEquals(orderId, response.getOrderId());
+        
+        // Should not check for existing idempotency key or save new one
+        verifyNoInteractions(idempotencyKeyRepository);
+        verify(inventoryService).reserveStock(Map.of(productId1, 1));
+        verify(orderRepository).save(any(Order.class));
     }
 }
