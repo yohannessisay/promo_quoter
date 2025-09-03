@@ -163,9 +163,9 @@ class ProductServiceTest {
     @Test
     void createProduct_WithZeroPrice_ShouldSucceed() {
         // Given
-        validProduct.setPrice(BigDecimal.ZERO);
+        validProduct.setPrice(new BigDecimal("0.00"));
         Product savedProduct = new Product("Test Product", ProductCategory.ELECTRONICS, 
-                                         BigDecimal.ZERO, 10);
+                                         new BigDecimal("0.00"), 10);
         savedProduct.setId(UUID.randomUUID());
         
         when(validator.validate(any(Product.class))).thenReturn(Collections.emptySet());
@@ -176,7 +176,7 @@ class ProductServiceTest {
 
         // Then
         assertNotNull(result);
-        assertEquals(BigDecimal.ZERO, result.getPrice());
+        assertEquals(new BigDecimal("0.00"), result.getPrice());
         verify(validator, times(1)).validate(validProduct);
         verify(productRepository, times(1)).save(validProduct);
     }

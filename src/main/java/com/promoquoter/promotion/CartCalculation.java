@@ -90,7 +90,7 @@ public class CartCalculation {
         private int quantity;
         private BigDecimal unitPrice;
         private BigDecimal lineTotal;
-        private BigDecimal discountApplied = BigDecimal.ZERO;
+        private BigDecimal discountApplied = new BigDecimal("0.00");
         private Product product; // Reference to full product for rule processing
         
         public LineItem(UUID productId, String productName, int quantity, BigDecimal unitPrice, Product product) {

@@ -75,7 +75,7 @@ class BuyXGetYRuleTest {
         
         assertEquals(new BigDecimal("7.50"), targetItem.getDiscountApplied());
         assertEquals(new BigDecimal("7.50"), targetItem.getFinalLineTotal()); // $15.00 - $7.50
-        assertEquals(BigDecimal.ZERO, otherItem.getDiscountApplied());
+        assertEquals(new BigDecimal("0.00"), otherItem.getDiscountApplied());
         
         // Verify applied promotion was recorded
         assertEquals(1, result.getAppliedPromotions().size());
@@ -127,7 +127,7 @@ class BuyXGetYRuleTest {
         
         // No discount should be applied
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         
         // No promotion should be recorded
@@ -149,7 +149,7 @@ class BuyXGetYRuleTest {
         
         // No discount should be applied
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         
         // No promotion should be recorded
@@ -171,7 +171,7 @@ class BuyXGetYRuleTest {
         
         // No discount should be applied
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         
         // No promotion should be recorded
@@ -193,7 +193,7 @@ class BuyXGetYRuleTest {
         
         // No discount should be applied
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         
         // No promotion should be recorded
@@ -213,7 +213,7 @@ class BuyXGetYRuleTest {
         CartCalculation result = rule.apply(calculation, promotion);
         
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         assertEquals(0, result.getAppliedPromotions().size());
         
@@ -225,7 +225,7 @@ class BuyXGetYRuleTest {
         result = rule.apply(calculation, promotion);
         
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         assertEquals(0, result.getAppliedPromotions().size());
     }

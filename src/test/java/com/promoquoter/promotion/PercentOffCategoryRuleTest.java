@@ -71,7 +71,7 @@ class PercentOffCategoryRuleTest {
         
         assertEquals(new BigDecimal("200.00"), electronicsItem.getDiscountApplied());
         assertEquals(new BigDecimal("1800.00"), electronicsItem.getFinalLineTotal());
-        assertEquals(BigDecimal.ZERO, clothingItem.getDiscountApplied());
+        assertEquals(new BigDecimal("0.00"), clothingItem.getDiscountApplied());
         assertEquals(new BigDecimal("75.00"), clothingItem.getFinalLineTotal());
         
         // Verify applied promotion was recorded
@@ -98,7 +98,7 @@ class PercentOffCategoryRuleTest {
         CartCalculation.LineItem electronicsItem = result.getItems().get(0);
         CartCalculation.LineItem clothingItem = result.getItems().get(1);
         
-        assertEquals(BigDecimal.ZERO, electronicsItem.getDiscountApplied());
+        assertEquals(new BigDecimal("0.00"), electronicsItem.getDiscountApplied());
         assertEquals(new BigDecimal("2000.00"), electronicsItem.getFinalLineTotal());
         assertEquals(new BigDecimal("15.00"), clothingItem.getDiscountApplied());
         assertEquals(new BigDecimal("60.00"), clothingItem.getFinalLineTotal());
@@ -124,7 +124,7 @@ class PercentOffCategoryRuleTest {
         
         // Verify no discounts were applied
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         
         // Verify no promotion was recorded
@@ -145,7 +145,7 @@ class PercentOffCategoryRuleTest {
         
         // Verify no discounts were applied
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         
         // Verify no promotion was recorded
@@ -166,7 +166,7 @@ class PercentOffCategoryRuleTest {
         
         // Verify no discounts were applied
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         
         // Verify no promotion was recorded
@@ -185,7 +185,7 @@ class PercentOffCategoryRuleTest {
         CartCalculation result = rule.apply(calculation, promotion);
         
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         assertEquals(0, result.getAppliedPromotions().size());
         
@@ -196,7 +196,7 @@ class PercentOffCategoryRuleTest {
         result = rule.apply(calculation, promotion);
         
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         }
         assertEquals(0, result.getAppliedPromotions().size());
     }

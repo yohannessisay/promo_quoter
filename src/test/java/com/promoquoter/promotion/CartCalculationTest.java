@@ -42,7 +42,7 @@ class CartCalculationTest {
     @Test
     void testGetTotalDiscountInitially() {
         // Initially no discounts applied
-        assertEquals(BigDecimal.ZERO.setScale(2), calculation.getTotalDiscount());
+        assertEquals(new BigDecimal("0.00"), calculation.getTotalDiscount());
     }
     
     @Test
@@ -91,7 +91,7 @@ class CartCalculationTest {
         assertEquals(3, item.getQuantity());
         assertEquals(product1.getPrice(), item.getUnitPrice());
         assertEquals(new BigDecimal("3000.00"), item.getLineTotal());
-        assertEquals(BigDecimal.ZERO, item.getDiscountApplied());
+        assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
         assertEquals(product1, item.getProduct());
     }
     
@@ -116,7 +116,7 @@ class CartCalculationTest {
         item.applyDiscount(new BigDecimal("100.00"));
         
         // Final total should be 0, not negative
-        assertEquals(BigDecimal.ZERO.setScale(2), item.getFinalLineTotal());
+        assertEquals(new BigDecimal("0.00"), item.getFinalLineTotal());
     }
     
     @Test
