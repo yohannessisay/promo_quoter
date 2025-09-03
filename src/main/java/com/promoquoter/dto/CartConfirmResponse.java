@@ -1,16 +1,22 @@
 package com.promoquoter.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * DTO for cart confirm responses
- */
 public class CartConfirmResponse {
     
+    @NotNull
     private UUID orderId;
+    
+    @NotNull
+    @Positive
     private BigDecimal finalPrice;
+    
+    @Valid
     private List<ReservedItem> reservedItems;
     
     public CartConfirmResponse() {}
@@ -46,11 +52,12 @@ public class CartConfirmResponse {
         this.reservedItems = reservedItems;
     }
     
-    /**
-     * Represents a reserved item in the confirm response
-     */
     public static class ReservedItem {
+        @NotNull
         private UUID productId;
+        
+        @NotNull
+        @Positive
         private Integer reservedQuantity;
         
         public ReservedItem() {}
@@ -60,7 +67,6 @@ public class CartConfirmResponse {
             this.reservedQuantity = reservedQuantity;
         }
         
-        // Getters and setters
         public UUID getProductId() {
             return productId;
         }

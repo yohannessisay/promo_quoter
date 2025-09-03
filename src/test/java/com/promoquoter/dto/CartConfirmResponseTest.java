@@ -1,116 +1,191 @@
 package com.promoquoter.dto;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CartConfirmResponseTest {
     
+    private Validator validator;
+    
+    @BeforeEach
+    void setUp() {
+        ValidatorFactory factory = Validation.buildDefaultValidatorFactory();
+        validator = factory.getValidator();
+    }
+    
     @Test
-    void testCartConfirmResponseCreation() {
+    void testValidCartConfirmResponse() {
         // Given
         UUID orderId = UUID.randomUUID();
-        UUID productId1 = UUID.randomUUID();
-        UUID productId2 = UUID.randomUUID();
+        BigDecimal finalPrice = new BigDecimal("25.00");
+        List<CartConfirmResponse.ReservedItem> reservedItems = new ArrayList<>();
+        reservedItems.add(new CartConfirmResponse.ReservedItem(UUID.randomUUID(), 2));
         
-        List<CartConfirmResponse.ReservedItem> reservedItems = List.of(
-            new CartConfirmResponse.ReservedItem(productId1, 2),
-            new CartConfirmResponse.ReservedItem(productId2, 1)
-        );
+        CartConfirmResponse response = new CartConfirmResponse(orderId, finalPrice, reservedItems);
         
         // When
-        CartConfirmResponse response = new CartConfirmResponse(
-            orderId,
-            new BigDecimal("33.00"),
-            reservedItems
-        );
+        Set<ConstraintViolation<CartConfirmResponse>> violations = validator.validate(response);
         
         // Then
-        assertNotNull(response);
+        assertTrue(violations.isEmpty());
         assertEquals(orderId, response.getOrderId());
-        assertEquals(new BigDecimal("33.00"), response.getFinalPrice());
-        assertEquals(2, response.getReservedItems().size());
-        
-        CartConfirmResponse.ReservedItem firstItem = response.getReservedItems().get(0);
-        assertEquals(productId1, firstItem.getProductId());
-        assertEquals(2, firstItem.getReservedQuantity());
-        
-        CartConfirmResponse.ReservedItem secondItem = response.getReservedItems().get(1);
-        assertEquals(productId2, secondItem.getProductId());
-        assertEquals(1, secondItem.getReservedQuantity());
+        assertEquals(finalPrice, response.getFinalPrice());
+        assertEquals(1, response.getReservedItems().size());
     }
     
     @Test
-    void testReservedItemCreation() {
-        // Given
-        UUID productId = UUID.randomUUID();
-        
-        // When
-        CartConfirmResponse.ReservedItem item = new CartConfirmResponse.ReservedItem(productId, 5);
-        
-        // Then
-        assertEquals(productId, item.getProductId());
-        assertEquals(5, item.getReservedQuantity());
-    }
-    
-    @Test
-    void testCartConfirmResponseSetters() {
+    void testCartConfirmResponseWithNullOrderId() {
         // Given
         CartConfirmResponse response = new CartConfirmResponse();
-        UUID orderId = UUID.randomUUID();
-        UUID productId = UUID.randomUUID();
-        
-        List<CartConfirmResponse.ReservedItem> reservedItems = List.of(
-            new CartConfirmResponse.ReservedItem(productId, 3)
-        );
+        response.setOrderId(null);
+        response.setFinalPrice(new BigDecimal("25.00"));
+        response.setReservedItems(new ArrayList<>());
         
         // When
-        response.setOrderId(orderId);
-        response.setFinalPrice(new BigDecimal("25.50"));
-        response.setReservedItems(reservedItems);
+        Set<ConstraintViolation<CartConfirmResponse>> violations = validator.validate(response);
         
         // Then
-        assertEquals(orderId, response.getOrderId());
-        assertEquals(new BigDecimal("25.50"), response.getFinalPrice());
-        assertEquals(1, response.getReservedItems().size());
-        assertEquals(productId, response.getReservedItems().get(0).getProductId());
-        assertEquals(3, response.getReservedItems().get(0).getReservedQuantity());
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("orderId")));
     }
     
     @Test
-    void testReservedItemSetters() {
+    void testCartConfirmResponseWithNullFinalPrice() {
+        // Given
+        CartConfirmResponse response = new CartConfirmResponse();
+        response.setOrderId(UUID.randomUUID());
+        response.setFinalPrice(null);
+        response.setReservedItems(new ArrayList<>());
+        
+        // When
+        Set<ConstraintViolation<CartConfirmResponse>> violations = validator.validate(response);
+        
+        // Then
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("finalPrice")));
+    }
+    
+    @Test
+    void testCartConfirmResponseWithZeroFinalPrice() {
+        // Given
+        CartConfirmResponse response = new CartConfirmResponse();
+        response.setOrderId(UUID.randomUUID());
+        response.setFinalPrice(BigDecimal.ZERO);
+        response.setReservedItems(new ArrayList<>());
+        
+        // When
+        Set<ConstraintViolation<CartConfirmResponse>> violations = validator.validate(response);
+        
+        // Then
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("finalPrice")));
+    }
+    
+    @Test
+    void testCartConfirmResponseWithNegativeFinalPrice() {
+        // Given
+        CartConfirmResponse response = new CartConfirmResponse();
+        response.setOrderId(UUID.randomUUID());
+        response.setFinalPrice(new BigDecimal("-10.00"));
+        response.setReservedItems(new ArrayList<>());
+        
+        // When
+        Set<ConstraintViolation<CartConfirmResponse>> violations = validator.validate(response);
+        
+        // Then
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("finalPrice")));
+    }
+    
+    @Test
+    void testReservedItemValid() {
+        // Given
+        CartConfirmResponse.ReservedItem item = new CartConfirmResponse.ReservedItem(UUID.randomUUID(), 3);
+        
+        // When
+        Set<ConstraintViolation<CartConfirmResponse.ReservedItem>> violations = validator.validate(item);
+        
+        // Then
+        assertTrue(violations.isEmpty());
+    }
+    
+    @Test
+    void testReservedItemWithNullProductId() {
         // Given
         CartConfirmResponse.ReservedItem item = new CartConfirmResponse.ReservedItem();
-        UUID productId = UUID.randomUUID();
+        item.setProductId(null);
+        item.setReservedQuantity(3);
         
         // When
-        item.setProductId(productId);
-        item.setReservedQuantity(7);
+        Set<ConstraintViolation<CartConfirmResponse.ReservedItem>> violations = validator.validate(item);
         
         // Then
-        assertEquals(productId, item.getProductId());
-        assertEquals(7, item.getReservedQuantity());
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("productId")));
     }
     
     @Test
-    void testEmptyReservedItems() {
+    void testReservedItemWithZeroQuantity() {
         // Given
-        UUID orderId = UUID.randomUUID();
+        CartConfirmResponse.ReservedItem item = new CartConfirmResponse.ReservedItem();
+        item.setProductId(UUID.randomUUID());
+        item.setReservedQuantity(0);
         
         // When
-        CartConfirmResponse response = new CartConfirmResponse(
-            orderId,
-            new BigDecimal("0.00"),
-            List.of()
-        );
+        Set<ConstraintViolation<CartConfirmResponse.ReservedItem>> violations = validator.validate(item);
         
         // Then
-        assertEquals(orderId, response.getOrderId());
-        assertEquals(new BigDecimal("0.00"), response.getFinalPrice());
-        assertTrue(response.getReservedItems().isEmpty());
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("reservedQuantity")));
+    }
+    
+    @Test
+    void testReservedItemWithNegativeQuantity() {
+        // Given
+        CartConfirmResponse.ReservedItem item = new CartConfirmResponse.ReservedItem();
+        item.setProductId(UUID.randomUUID());
+        item.setReservedQuantity(-1);
+        
+        // When
+        Set<ConstraintViolation<CartConfirmResponse.ReservedItem>> violations = validator.validate(item);
+        
+        // Then
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("reservedQuantity")));
+    }
+    
+    @Test
+    void testCartConfirmResponseWithInvalidReservedItems() {
+        // Given
+        UUID orderId = UUID.randomUUID();
+        BigDecimal finalPrice = new BigDecimal("25.00");
+        List<CartConfirmResponse.ReservedItem> reservedItems = new ArrayList<>();
+        
+        // Add invalid reserved item
+        CartConfirmResponse.ReservedItem invalidItem = new CartConfirmResponse.ReservedItem();
+        invalidItem.setProductId(null); // Invalid
+        invalidItem.setReservedQuantity(2);
+        reservedItems.add(invalidItem);
+        
+        CartConfirmResponse response = new CartConfirmResponse(orderId, finalPrice, reservedItems);
+        
+        // When
+        Set<ConstraintViolation<CartConfirmResponse>> violations = validator.validate(response);
+        
+        // Then
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().contains("reservedItems")));
     }
 }
