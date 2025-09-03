@@ -99,6 +99,37 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles insufficient stock exceptions.
+     */
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<Map<String, Object>> handleInsufficientStockException(InsufficientStockException ex) {
+        Map<String, Object> errorResponse = new HashMap<>();
+        errorResponse.put("timestamp", LocalDateTime.now());
+        errorResponse.put("status", HttpStatus.CONFLICT.value());
+        errorResponse.put("error", "Insufficient Stock");
+        errorResponse.put("message", ex.getMessage());
+        errorResponse.put("productId", ex.getProductId());
+        errorResponse.put("requestedQuantity", ex.getRequestedQuantity());
+        errorResponse.put("availableStock", ex.getAvailableStock());
+        
+        return new ResponseEntity<>(errorResponse, HttpStatus.CONFLICT);
+    }
+
+    /**
+     * Handles stock reservation exceptions.
+     */
+    @ExceptionHandler(StockReservationException.class)
+    public ResponseEntity<Map<String, Object>> handleStockReservationException(StockReservationException ex) {
+        Map<String, Object> errorResponse = new HashMap<>();
+        errorResponse.put("timestamp", LocalDateTime.now());
+        errorResponse.put("status", HttpStatus.CONFLICT.value());
+        errorResponse.put("error", "Stock Reservation Failed");
+        errorResponse.put("message", ex.getMessage());
+        
+        return new ResponseEntity<>(errorResponse, HttpStatus.CONFLICT);
+    }
+
+    /**
      * Handles general exceptions.
      */
     @ExceptionHandler(Exception.class)
