@@ -1,5 +1,6 @@
 package com.promoquoter.controller;
 
+import com.promoquoter.dto.CartConfirmResponse;
 import com.promoquoter.dto.CartRequest;
 import com.promoquoter.dto.CartResponse;
 import com.promoquoter.service.CartService;
@@ -34,5 +35,22 @@ public class CartController {
     public ResponseEntity<CartResponse> calculateQuote(@Valid @RequestBody CartRequest cartRequest) {
         CartResponse response = cartService.calculateQuote(cartRequest);
         return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
+    /**
+     * Confirm a cart purchase by reserving inventory and creating an order.
+     * Handles idempotency through the Idempotency-Key header to prevent duplicate orders.
+     * 
+     * @param cartRequest The cart request containing items to confirm
+     * @param idempotencyKey Optional idempotency key from header to prevent duplicate processing
+     * @return CartConfirmResponse with order ID, final price, and reserved items
+     */
+    @PostMapping("/confirm")
+    public ResponseEntity<CartConfirmResponse> confirmCart(
+            @Valid @RequestBody CartRequest cartRequest,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        
+        CartConfirmResponse response = cartService.confirmCart(cartRequest, idempotencyKey);
+        return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 }
