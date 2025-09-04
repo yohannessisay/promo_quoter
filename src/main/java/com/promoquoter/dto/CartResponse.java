@@ -1,5 +1,6 @@
 package com.promoquoter.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -7,12 +8,22 @@ import java.util.UUID;
 /**
  * DTO for cart quote responses
  */
+@Schema(description = "Response containing cart pricing details with applied promotions")
 public class CartResponse {
     
+    @Schema(description = "Itemized breakdown of cart items with pricing details")
     private List<CartLineItem> items;
+    
+    @Schema(description = "Subtotal before any discounts", example = "1999.98")
     private BigDecimal subtotal;
+    
+    @Schema(description = "Total discount amount applied", example = "199.99")
     private BigDecimal totalDiscount;
+    
+    @Schema(description = "Final total after all discounts", example = "1799.99")
     private BigDecimal finalTotal;
+    
+    @Schema(description = "List of promotions applied to this cart")
     private List<AppliedPromotionDto> appliedPromotions;
     
     public CartResponse() {}
@@ -71,13 +82,27 @@ public class CartResponse {
     /**
      * Represents a line item in the cart response
      */
+    @Schema(description = "Individual line item in the cart with pricing breakdown")
     public static class CartLineItem {
+        @Schema(description = "Product identifier", example = "123e4567-e89b-12d3-a456-426614174000")
         private UUID productId;
+        
+        @Schema(description = "Product name", example = "Gaming Laptop")
         private String productName;
+        
+        @Schema(description = "Quantity ordered", example = "2")
         private Integer quantity;
+        
+        @Schema(description = "Unit price of the product", example = "999.99")
         private BigDecimal unitPrice;
+        
+        @Schema(description = "Line total before discounts", example = "1999.98")
         private BigDecimal lineTotal;
+        
+        @Schema(description = "Discount applied to this line", example = "199.99")
         private BigDecimal discountApplied;
+        
+        @Schema(description = "Final line total after discounts", example = "1799.99")
         private BigDecimal finalLineTotal;
         
         public CartLineItem() {}
@@ -155,9 +180,15 @@ public class CartResponse {
     /**
      * Represents an applied promotion in the response
      */
+    @Schema(description = "Details of a promotion applied to the cart")
     public static class AppliedPromotionDto {
+        @Schema(description = "Type of promotion", example = "PERCENT_OFF_CATEGORY")
         private String type;
+        
+        @Schema(description = "Human-readable description of the promotion", example = "10% off Electronics")
         private String description;
+        
+        @Schema(description = "Discount amount applied by this promotion", example = "199.99")
         private BigDecimal discountAmount;
         
         public AppliedPromotionDto() {}
