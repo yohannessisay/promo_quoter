@@ -42,7 +42,9 @@ public class PercentOffCategoryRule implements PromotionRule {
         }
         
         BigDecimal discountPercentage = BigDecimal.valueOf(discountPercentageNum.doubleValue());
-        if (discountPercentage.compareTo(BigDecimal.ZERO) <= 0 || discountPercentage.compareTo(BigDecimal.valueOf(100)) > 0) {
+        
+        // Validate percentage is positive (allow percentages over 100)
+        if (discountPercentage.compareTo(BigDecimal.ZERO) <= 0) {
             return calculation; // Invalid percentage, skip this promotion
         }
         
@@ -52,7 +54,9 @@ public class PercentOffCategoryRule implements PromotionRule {
         // Apply discount to matching items
         for (CartCalculation.LineItem item : calculation.getItems()) {
             if (item.getProduct() != null && item.getProduct().getCategory() == targetCategory) {
-                BigDecimal lineDiscount = item.getLineTotal().multiply(discountMultiplier).setScale(2, RoundingMode.HALF_UP);
+                // Calculate discount based on current effective price (after previous discounts)
+                BigDecimal currentPrice = item.getFinalLineTotal();
+                BigDecimal lineDiscount = currentPrice.multiply(discountMultiplier).setScale(2, RoundingMode.HALF_UP);
                 item.applyDiscount(lineDiscount);
                 totalDiscountApplied = totalDiscountApplied.add(lineDiscount);
             }
@@ -76,7 +80,6 @@ public class PercentOffCategoryRule implements PromotionRule {
     public boolean isApplicable(Promotion promotion) {
         return promotion != null && 
                promotion.getType() == PromotionType.PERCENT_OFF_CATEGORY &&
-               promotion.getActive() != null && 
                promotion.getActive();
     }
     

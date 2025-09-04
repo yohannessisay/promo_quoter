@@ -30,7 +30,7 @@ public class Promotion {
 
     @NotNull
     @Column(nullable = false)
-    private Boolean active = true;
+    private boolean active = true;
 
     @NotNull
     @Column(nullable = false)
@@ -43,7 +43,7 @@ public class Promotion {
     public Promotion() {}
 
     // Constructor with required fields
-    public Promotion(PromotionType type, Map<String, Object> parameters, Boolean active, Integer priority) {
+    public Promotion(PromotionType type, Map<String, Object> parameters, boolean active, Integer priority) {
         this.type = type;
         this.parameters = parameters;
         this.active = active;
@@ -75,11 +75,11 @@ public class Promotion {
         this.parameters = parameters;
     }
 
-    public Boolean getActive() {
+    public boolean getActive() {
         return active;
     }
 
-    public void setActive(Boolean active) {
+    public void setActive(boolean active) {
         this.active = active;
     }
 

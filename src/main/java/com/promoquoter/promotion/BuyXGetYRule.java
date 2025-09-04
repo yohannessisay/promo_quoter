@@ -97,7 +97,6 @@ public class BuyXGetYRule implements PromotionRule {
     public boolean isApplicable(Promotion promotion) {
         return promotion != null && 
                promotion.getType() == PromotionType.BUY_X_GET_Y &&
-               promotion.getActive() != null && 
                promotion.getActive();
     }
     

@@ -51,10 +51,10 @@ public class CartCalculation {
      * Get the final total after all discounts
      */
     public BigDecimal getFinalTotal() {
-        return items.stream()
+        BigDecimal total = items.stream()
                 .map(LineItem::getFinalLineTotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
+                .reduce(new BigDecimal("0.00"), BigDecimal::add);
+        return total.setScale(2, RoundingMode.HALF_UP);
     }
     
     /**
@@ -114,7 +114,8 @@ public class CartCalculation {
          */
         public BigDecimal getFinalLineTotal() {
             BigDecimal finalTotal = lineTotal.subtract(discountApplied);
-            return finalTotal.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal result = finalTotal.max(new BigDecimal("0.00"));
+            return result.setScale(2, RoundingMode.HALF_UP);
         }
         
         // Getters and setters

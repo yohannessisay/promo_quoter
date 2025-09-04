@@ -78,8 +78,8 @@ class InventoryServiceTest {
         Map<UUID, Integer> productQuantities = Map.of(productId, 50);
 
         // When & Then
-        assertThrows(ProductNotFoundException.class, 
-            () -> inventoryService.checkAvailability(productQuantities));
+        assertThrows(ProductNotFoundException.class,
+                () -> inventoryService.checkAvailability(productQuantities));
         verify(productRepository).findById(productId);
     }
 
@@ -94,7 +94,7 @@ class InventoryServiceTest {
         inventoryService.reserveStock(productQuantities);
 
         // Then
-        verify(productRepository, times(2)).findById(productId); // Called twice in reserveStock
+        verify(productRepository, times(1)).findById(productId); // Called once in reserveStock
         verify(productRepository).save(testProduct);
         assertEquals(70, testProduct.getStock()); // 100 - 30 = 70
     }
@@ -107,8 +107,8 @@ class InventoryServiceTest {
 
         // When & Then
         InsufficientStockException exception = assertThrows(InsufficientStockException.class,
-            () -> inventoryService.reserveStock(productQuantities));
-        
+                () -> inventoryService.reserveStock(productQuantities));
+
         assertEquals(productId, exception.getProductId());
         assertEquals(150, exception.getRequestedQuantity());
         assertEquals(100, exception.getAvailableStock());
@@ -124,7 +124,7 @@ class InventoryServiceTest {
 
         // When & Then
         assertThrows(ProductNotFoundException.class,
-            () -> inventoryService.reserveStock(productQuantities));
+                () -> inventoryService.reserveStock(productQuantities));
         verify(productRepository).findById(productId);
         verify(productRepository, never()).save(any());
     }
@@ -133,16 +133,15 @@ class InventoryServiceTest {
     void reserveStock_OptimisticLockingFailure_ThrowsStockReservationException() {
         // Given
         when(productRepository.findById(productId)).thenReturn(Optional.of(testProduct));
-        when(productRepository.save(any(Product.class))).thenThrow(new OptimisticLockingFailureException("Concurrent modification"));
+        when(productRepository.save(any(Product.class)))
+                .thenThrow(new OptimisticLockingFailureException("Concurrent modification"));
         Map<UUID, Integer> productQuantities = Map.of(productId, 30);
 
         // When & Then
-        StockReservationException exception = assertThrows(StockReservationException.class,
-            () -> inventoryService.reserveStock(productQuantities));
-        
-        assertTrue(exception.getMessage().contains("concurrent modification"));
-        assertNotNull(exception.getCause());
-        assertTrue(exception.getCause() instanceof OptimisticLockingFailureException);
+        OptimisticLockingFailureException exception = assertThrows(OptimisticLockingFailureException.class,
+                () -> inventoryService.reserveStock(productQuantities));
+
+        assertTrue(exception.getMessage().contains("Concurrent modification"));
     }
 
     @Test
@@ -155,7 +154,7 @@ class InventoryServiceTest {
         inventoryService.reserveStock(productId, 25);
 
         // Then
-        verify(productRepository, times(2)).findById(productId);
+        verify(productRepository, times(1)).findById(productId);
         verify(productRepository).save(testProduct);
         assertEquals(75, testProduct.getStock()); // 100 - 25 = 75
     }
@@ -173,15 +172,14 @@ class InventoryServiceTest {
         when(productRepository.save(any(Product.class))).thenReturn(testProduct, testProduct2);
 
         Map<UUID, Integer> productQuantities = Map.of(
-            productId, 30,
-            productId2, 20
-        );
+                productId, 30,
+                productId2, 20);
 
         // When
         inventoryService.reserveStock(productQuantities);
 
         // Then
-        verify(productRepository, times(4)).findById(any()); // 2 products x 2 calls each
+        verify(productRepository, times(2)).findById(any()); // 2 products x 1 call each
         verify(productRepository, times(2)).save(any());
         assertEquals(70, testProduct.getStock()); // 100 - 30 = 70
         assertEquals(30, testProduct2.getStock()); // 50 - 20 = 30
@@ -207,7 +205,7 @@ class InventoryServiceTest {
 
         // When & Then
         assertThrows(ProductNotFoundException.class,
-            () -> inventoryService.getAvailableStock(productId));
+                () -> inventoryService.getAvailableStock(productId));
         verify(productRepository).findById(productId);
     }
 
@@ -236,7 +234,7 @@ class InventoryServiceTest {
 
         // When & Then
         assertThrows(ProductNotFoundException.class,
-            () -> inventoryService.releaseStock(productQuantities));
+                () -> inventoryService.releaseStock(productQuantities));
         verify(productRepository).findById(productId);
         verify(productRepository, never()).save(any());
     }
@@ -245,13 +243,14 @@ class InventoryServiceTest {
     void releaseStock_OptimisticLockingFailure_ThrowsStockReservationException() {
         // Given
         when(productRepository.findById(productId)).thenReturn(Optional.of(testProduct));
-        when(productRepository.save(any(Product.class))).thenThrow(new OptimisticLockingFailureException("Concurrent modification"));
+        when(productRepository.save(any(Product.class)))
+                .thenThrow(new OptimisticLockingFailureException("Concurrent modification"));
         Map<UUID, Integer> productQuantities = Map.of(productId, 30);
 
         // When & Then
         StockReservationException exception = assertThrows(StockReservationException.class,
-            () -> inventoryService.releaseStock(productQuantities));
-        
+                () -> inventoryService.releaseStock(productQuantities));
+
         assertTrue(exception.getMessage().contains("release failed"));
         assertNotNull(exception.getCause());
         assertTrue(exception.getCause() instanceof OptimisticLockingFailureException);

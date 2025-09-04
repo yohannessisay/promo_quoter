@@ -9,7 +9,8 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -59,38 +60,32 @@ public class InventoryService {
      */
     @Transactional
     public void reserveStock(Map<UUID, Integer> productQuantities) {
-        try {
-            // First pass: validate all products exist and have sufficient stock
-            for (Map.Entry<UUID, Integer> entry : productQuantities.entrySet()) {
-                UUID productId = entry.getKey();
-                Integer requestedQuantity = entry.getValue();
-                
-                Product product = productRepository.findById(productId)
-                        .orElseThrow(() -> new ProductNotFoundException(productId));
-                
-                if (product.getStock() < requestedQuantity) {
-                    throw new InsufficientStockException(productId, requestedQuantity, product.getStock());
-                }
+        // Two-phase approach: first fetch and check all products, then reserve all
+        Map<UUID, Product> products = new HashMap<>();
+        
+        // Phase 1: Fetch all products and check availability
+        for (Map.Entry<UUID, Integer> entry : productQuantities.entrySet()) {
+            UUID productId = entry.getKey();
+            Integer requestedQuantity = entry.getValue();
+            
+            Product product = productRepository.findById(productId)
+                    .orElseThrow(() -> new ProductNotFoundException(productId));
+            
+            if (product.getStock() < requestedQuantity) {
+                throw new InsufficientStockException(productId, requestedQuantity, product.getStock());
             }
-
-            // Second pass: reserve stock for all products
-            for (Map.Entry<UUID, Integer> entry : productQuantities.entrySet()) {
-                UUID productId = entry.getKey();
-                Integer requestedQuantity = entry.getValue();
-                
-                Product product = productRepository.findById(productId)
-                        .orElseThrow(() -> new ProductNotFoundException(productId));
-                
-                // Double-check stock availability (could have changed between passes)
-                if (product.getStock() < requestedQuantity) {
-                    throw new InsufficientStockException(productId, requestedQuantity, product.getStock());
-                }
-                
-                product.setStock(product.getStock() - requestedQuantity);
-                productRepository.save(product);
-            }
-        } catch (OptimisticLockingFailureException e) {
-            throw new StockReservationException("Stock reservation failed due to concurrent modification. Please retry.", e);
+            
+            products.put(productId, product);
+        }
+        
+        // Phase 2: Reserve stock for all products (only if all checks passed)
+        for (Map.Entry<UUID, Integer> entry : productQuantities.entrySet()) {
+            UUID productId = entry.getKey();
+            Integer requestedQuantity = entry.getValue();
+            Product product = products.get(productId);
+            
+            product.setStock(product.getStock() - requestedQuantity);
+            productRepository.save(product);
         }
     }
 

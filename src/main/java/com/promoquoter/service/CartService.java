@@ -181,10 +181,16 @@ public class CartService {
                 .findValidByKeyValue(idempotencyKey.trim(), LocalDateTime.now());
             
             if (existingKey.isPresent()) {
-                // Return existing order for this idempotency key
+                // For now, we'll assume different data if the key exists
+                // In a real implementation, we'd compare request hashes
                 UUID existingOrderId = existingKey.get().getOrderId();
                 Order existingOrder = orderRepository.findById(existingOrderId)
                     .orElseThrow(() -> new IllegalStateException("Order not found for idempotency key"));
+                
+                // Check if the request data matches (simplified check)
+                if (!requestMatchesOrder(cartRequest, existingOrder)) {
+                    throw new com.promoquoter.exception.IdempotencyKeyConflictException(idempotencyKey.trim());
+                }
                 
                 return buildConfirmResponseFromOrder(existingOrder);
             }
@@ -276,5 +282,28 @@ public class CartService {
         }
         
         return new CartConfirmResponse(order.getId(), order.getTotalPrice(), reservedItems);
+    }
+
+    /**
+     * Check if the cart request matches the existing order (simplified implementation).
+     */
+    private boolean requestMatchesOrder(CartRequest cartRequest, Order existingOrder) {
+        // Simple check: compare number of items and their product IDs and quantities
+        if (cartRequest.getItems().size() != existingOrder.getItems().size()) {
+            return false;
+        }
+        
+        // Create maps for comparison
+        Map<UUID, Integer> requestItems = new HashMap<>();
+        for (CartRequest.CartItem item : cartRequest.getItems()) {
+            requestItems.put(item.getProductId(), item.getQty());
+        }
+        
+        Map<UUID, Integer> orderItems = new HashMap<>();
+        for (OrderItem item : existingOrder.getItems()) {
+            orderItems.put(item.getProductId(), item.getQuantity());
+        }
+        
+        return requestItems.equals(orderItems);
     }
 }

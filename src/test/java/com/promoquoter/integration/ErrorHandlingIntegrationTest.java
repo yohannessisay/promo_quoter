@@ -354,8 +354,8 @@ class ErrorHandlingIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(cartRequest)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.finalTotal").value("0.00")) // Price floor at 0
-                .andExpect(jsonPath("$.items[0].finalLineTotal").value("0.00"));
+                .andExpect(jsonPath("$.finalTotal").value(0.00)) // Price floor at 0
+                .andExpect(jsonPath("$.items[0].finalLineTotal").value(0.00));
     }
 
     @Test
@@ -390,7 +390,7 @@ class ErrorHandlingIntegrationTest {
                 .content(objectMapper.writeValueAsString(cartRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isArray())
-                .andExpect(jsonPath("$.subtotal").value("500.00")) // 5 * 100.00
+                .andExpect(jsonPath("$.subtotal").value(500.00)) // 5 * 100.00
                 .andExpect(jsonPath("$.finalTotal").exists());
     }
 

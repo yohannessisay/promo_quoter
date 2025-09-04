@@ -50,7 +50,18 @@ public class CartController {
             @Valid @RequestBody CartRequest cartRequest,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         
-        CartConfirmResponse response = cartService.confirmCart(cartRequest, idempotencyKey);
+        // Validate idempotency key is provided
+        if (idempotencyKey == null) {
+            throw new IllegalArgumentException("Idempotency-Key header is required");
+        }
+        if (idempotencyKey.trim().isEmpty()) {
+            throw new IllegalArgumentException("Idempotency-Key header cannot be empty");
+        }
+        
+        // Normalize idempotency key
+        String normalizedKey = idempotencyKey.trim();
+        
+        CartConfirmResponse response = cartService.confirmCart(cartRequest, normalizedKey);
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 }

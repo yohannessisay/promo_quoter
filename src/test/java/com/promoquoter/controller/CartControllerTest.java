@@ -203,7 +203,7 @@ class CartControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error", is("Product Not Found")))
+                .andExpect(jsonPath("$.error", is("Product not found")))
                 .andExpect(jsonPath("$.message", containsString(nonExistentId.toString())));
     }
 
@@ -313,6 +313,7 @@ class CartControllerTest {
 
         // Act & Assert
         mockMvc.perform(post("/cart/confirm")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -336,6 +337,7 @@ class CartControllerTest {
 
         // Act & Assert
         mockMvc.perform(post("/cart/confirm")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -394,10 +396,11 @@ class CartControllerTest {
 
         // Act & Assert
         mockMvc.perform(post("/cart/confirm")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error", is("Insufficient Stock")))
+                .andExpect(jsonPath("$.error", is("Insufficient stock")))
                 .andExpect(jsonPath("$.message", containsString("Insufficient stock")));
 
         // Verify stock was not decremented
@@ -414,10 +417,11 @@ class CartControllerTest {
 
         // Act & Assert
         mockMvc.perform(post("/cart/confirm")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error", is("Product Not Found")))
+                .andExpect(jsonPath("$.error", is("Product not found")))
                 .andExpect(jsonPath("$.message", containsString(nonExistentId.toString())));
     }
 
@@ -428,6 +432,7 @@ class CartControllerTest {
 
         // Act & Assert
         mockMvc.perform(post("/cart/confirm")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -443,6 +448,7 @@ class CartControllerTest {
 
         // Act & Assert
         mockMvc.perform(post("/cart/confirm")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -451,7 +457,7 @@ class CartControllerTest {
     }
 
     @Test
-    void confirmCart_WithoutIdempotencyKey_ShouldCreateOrderSuccessfully() throws Exception {
+    void confirmCart_WithoutIdempotencyKey_ShouldReturnBadRequest() throws Exception {
         // Arrange
         CartRequest.CartItem item = new CartRequest.CartItem(electronicsProduct.getId(), 1);
         CartRequest request = new CartRequest(Arrays.asList(item));
@@ -460,17 +466,17 @@ class CartControllerTest {
         mockMvc.perform(post("/cart/confirm")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.orderId").exists())
-                .andExpect(jsonPath("$.finalPrice", is(900.00)));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Idempotency-Key header is required")))
+                .andExpect(jsonPath("$.message", is("Idempotency-Key header is required")));
 
-        // Verify order was created
-        assert orderRepository.count() == 1;
-        assert idempotencyKeyRepository.count() == 0; // No idempotency key stored
+        // Verify no order was created
+        assert orderRepository.count() == 0;
+        assert idempotencyKeyRepository.count() == 0;
     }
 
     @Test
-    void confirmCart_WithEmptyIdempotencyKey_ShouldCreateOrderSuccessfully() throws Exception {
+    void confirmCart_WithEmptyIdempotencyKey_ShouldReturnBadRequest() throws Exception {
         // Arrange
         CartRequest.CartItem item = new CartRequest.CartItem(electronicsProduct.getId(), 1);
         CartRequest request = new CartRequest(Arrays.asList(item));
@@ -480,12 +486,12 @@ class CartControllerTest {
                 .header("Idempotency-Key", "   ") // Empty/whitespace key
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.orderId").exists())
-                .andExpect(jsonPath("$.finalPrice", is(900.00)));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Idempotency-Key header cannot be empty")))
+                .andExpect(jsonPath("$.message", is("Idempotency-Key header cannot be empty")));
 
-        // Verify order was created but no idempotency key stored
-        assert orderRepository.count() == 1;
+        // Verify no order was created
+        assert orderRepository.count() == 0;
         assert idempotencyKeyRepository.count() == 0;
     }
 
@@ -503,12 +509,14 @@ class CartControllerTest {
 
         // Act - First request
         mockMvc.perform(post("/cart/confirm")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request1)))
                 .andExpect(status().isCreated());
 
         // Act - Second request
         mockMvc.perform(post("/cart/confirm")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request2)))
                 .andExpect(status().isCreated());

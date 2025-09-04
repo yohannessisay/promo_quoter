@@ -189,16 +189,20 @@ class PercentOffCategoryRuleTest {
         }
         assertEquals(0, result.getAppliedPromotions().size());
         
-        // Test percentage over 100
+        // Test percentage over 100 - should be applied but price floored at 0
         parameters.put("discountPercentage", 150);
         promotion = new Promotion(PromotionType.PERCENT_OFF_CATEGORY, parameters, true, 1);
         
         result = rule.apply(calculation, promotion);
         
+        // Should apply discount but final price should be floored at 0
         for (CartCalculation.LineItem item : result.getItems()) {
-            assertEquals(new BigDecimal("0.00"), item.getDiscountApplied());
+            if (item.getProduct().getCategory() == ProductCategory.ELECTRONICS) {
+                assertTrue(item.getDiscountApplied().compareTo(BigDecimal.ZERO) > 0);
+                assertEquals(new BigDecimal("0.00"), item.getFinalLineTotal());
+            }
         }
-        assertEquals(0, result.getAppliedPromotions().size());
+        assertEquals(1, result.getAppliedPromotions().size());
     }
     
     @Test
